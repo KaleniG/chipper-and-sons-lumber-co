@@ -1,0 +1,83 @@
+{ lib
+, stdenv
+, makeWrapper
+, makeDesktopItem
+, copyDesktopItems
+, winePackages
+  # Not called "wine", or callPackage would fill in the stable 11.0.
+, winePackage ? (if lib.versionAtLeast winePackages.stable.version "11.21" then winePackages.stable else winePackages.unstable)
+, coreutils
+, findutils
+, gnugrep
+, gnused
+, libx11
+, libnotify
+, p7zip
+, util-linux
+, xdotool
+  # Where the game is kept, e.g. "$HOME/Games/ChipperAndSonsLumberCo".
+  # null: ~/.local/share/chipper-and-sons-lumber-co
+, gameFolder ? null
+}:
+
+let
+  wrapperArgs = [
+    "--set" "CHIPPERANDSONSLUMBERCO_PACKAGED" "1"
+    "--prefix" "PATH" ":" (lib.makeBinPath [
+      winePackage coreutils findutils gnugrep gnused libnotify p7zip util-linux xdotool
+    ])
+  ] ++ lib.optionals (gameFolder != null) [
+    # Double quotes, so that $HOME in it works.
+    "--run" ''export CHIPPERANDSONSLUMBERCO_DIR="''${CHIPPERANDSONSLUMBERCO_DIR:-${gameFolder}}"''
+  ];
+in
+stdenv.mkDerivation {
+  pname = "chipper-and-sons-lumber-co";
+  version = "1.0.0";
+
+  src = lib.fileset.toSource {
+    root = ./.;
+    fileset = lib.fileset.unions [ ./chipper-and-sons-lumber-co ./icon.png ./bars.c ];
+  };
+
+  nativeBuildInputs = [ makeWrapper copyDesktopItems ];
+  buildInputs = [ libx11 ];
+  dontConfigure = true;
+  buildPhase = ''
+    runHook preBuild
+    $CC -O2 -Wall -Wextra -o bars bars.c -lX11
+    runHook postBuild
+  '';
+
+  desktopItems = [
+    (makeDesktopItem {
+      name = "chipper-and-sons-lumber-co";
+      desktopName = "Chipper & Sons Lumber Co.";
+      comment = "A young beaver helps in the family's workshop";
+      exec = "chipper-and-sons-lumber-co";
+      icon = "chipper-and-sons-lumber-co";
+      categories = [ "Game" ];
+      startupWMClass = "chipper and sons lumber co..exe";
+    })
+  ];
+
+  installPhase = ''
+    runHook preInstall
+    install -Dm755 chipper-and-sons-lumber-co $out/bin/chipper-and-sons-lumber-co
+    install -Dm644 icon.png $out/share/icons/hicolor/256x256/apps/chipper-and-sons-lumber-co.png
+    install -Dm755 bars $out/libexec/chipper-and-sons-lumber-co/bars
+    runHook postInstall
+  '';
+
+  postFixup = ''
+    wrapProgram $out/bin/chipper-and-sons-lumber-co ${lib.escapeShellArgs wrapperArgs} --set CHIPPERANDSONSLUMBERCO_BARS $out/libexec/chipper-and-sons-lumber-co/bars
+  '';
+
+  meta = {
+    description = "Setup and launcher for Chipper & Sons Lumber Co. (2013) with Wine; the game itself is not included";
+    homepage = "https://github.com/KaleniG/chipper-and-sons-lumber-co";
+    license = lib.licenses.mit;
+    mainProgram = "chipper-and-sons-lumber-co";
+    platforms = [ "x86_64-linux" ];
+  };
+}
