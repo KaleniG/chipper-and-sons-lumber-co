@@ -16,6 +16,8 @@
 , p7zip
 , util-linux
 , xdotool
+, xwayland
+, zenity
   # Where the game is kept, e.g. "$HOME/Games/ChipperAndSonsLumberCo".
   # null: ~/.local/share/chipper-and-sons-lumber-co
 , gameFolder ? null
@@ -25,7 +27,7 @@ let
   wrapperArgs = [
     "--set" "CHIPPERANDSONSLUMBERCO_PACKAGED" "1"
     "--prefix" "PATH" ":" (lib.makeBinPath [
-      winePackage coreutils findutils gnugrep gnused libnotify p7zip util-linux xdotool
+      winePackage coreutils findutils gnugrep gnused libnotify p7zip util-linux xdotool xwayland zenity
     ])
   ] ++ lib.optionals (gameFolder != null) [
     # Double quotes, so that $HOME in it works.
@@ -38,7 +40,7 @@ stdenv.mkDerivation {
 
   src = lib.fileset.toSource {
     root = ./.;
-    fileset = lib.fileset.unions [ ./chipper-and-sons-lumber-co ./icon.png ./bars.c ./cover.c ];
+    fileset = lib.fileset.unions [ ./chipper-and-sons-lumber-co ./icon.png ./bars.c ./frame.c ./cover.c ];
   };
 
   nativeBuildInputs = [ makeWrapper copyDesktopItems ];
@@ -47,6 +49,7 @@ stdenv.mkDerivation {
   buildPhase = ''
     runHook preBuild
     $CC -O2 -Wall -Wextra -o bars bars.c -lX11
+    $CC -O2 -Wall -Wextra -shared -fPIC -o frame.so frame.c -ldl
     $CC -O2 -Wall -Wextra -o cover cover.c -lX11 -lXrandr
     runHook postBuild
   '';
@@ -56,10 +59,12 @@ stdenv.mkDerivation {
       name = "chipper-and-sons-lumber-co";
       desktopName = "Chipper & Sons Lumber Co.";
       comment = "A young beaver helps in the family's workshop";
-      exec = "chipper-and-sons-lumber-co";
+      exec = "chipper-and-sons-lumber-co choose";
       icon = "chipper-and-sons-lumber-co";
       categories = [ "Game" ];
       startupWMClass = "chipper and sons lumber co..exe";
+      actions.full = { name = "Play in Full Screen"; exec = "chipper-and-sons-lumber-co play"; };
+      actions.window = { name = "Play in a Small Window"; exec = "chipper-and-sons-lumber-co window"; };
     })
   ];
 
@@ -68,12 +73,13 @@ stdenv.mkDerivation {
     install -Dm755 chipper-and-sons-lumber-co $out/bin/chipper-and-sons-lumber-co
     install -Dm644 icon.png $out/share/icons/hicolor/256x256/apps/chipper-and-sons-lumber-co.png
     install -Dm755 bars $out/libexec/chipper-and-sons-lumber-co/bars
+    install -Dm755 frame.so $out/libexec/chipper-and-sons-lumber-co/frame.so
     install -Dm755 cover $out/libexec/chipper-and-sons-lumber-co/cover
     runHook postInstall
   '';
 
   postFixup = ''
-    wrapProgram $out/bin/chipper-and-sons-lumber-co ${lib.escapeShellArgs wrapperArgs} --set CHIPPERANDSONSLUMBERCO_BARS $out/libexec/chipper-and-sons-lumber-co/bars --set CHIPPERANDSONSLUMBERCO_COVER $out/libexec/chipper-and-sons-lumber-co/cover
+    wrapProgram $out/bin/chipper-and-sons-lumber-co ${lib.escapeShellArgs wrapperArgs} --set CHIPPERANDSONSLUMBERCO_BARS $out/libexec/chipper-and-sons-lumber-co/bars --set CHIPPERANDSONSLUMBERCO_FRAME $out/libexec/chipper-and-sons-lumber-co/frame.so --set CHIPPERANDSONSLUMBERCO_COVER $out/libexec/chipper-and-sons-lumber-co/cover
   '';
 
   meta = {
