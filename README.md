@@ -85,7 +85,7 @@ There is also `overlays.default`, which adds `pkgs.chipper-and-sons-lumber-co`.
 
 ```sh
 sudo dpkg --add-architecture i386 && sudo apt update
-sudo apt install wine wine32:i386 7zip xdotool gcc libx11-dev xwayland libxrandr-dev zenity
+sudo apt install wine wine32:i386 7zip xdotool gcc libx11-dev xwayland gcc-mingw-w64-i686 libxrandr-dev zenity
 ```
 
 Then, in the folder with this README:
@@ -99,7 +99,7 @@ Then, in the folder with this README:
 ## Fedora
 
 ```sh
-sudo dnf install wine 7zip xdotool gcc libX11-devel xorg-x11-server-Xwayland libXrandr-devel zenity
+sudo dnf install wine 7zip xdotool gcc libX11-devel xorg-x11-server-Xwayland mingw32-gcc libXrandr-devel zenity
 ```
 
 Then the same three commands as for [Debian](#debian-ubuntu-mint).
@@ -107,7 +107,7 @@ Then the same three commands as for [Debian](#debian-ubuntu-mint).
 ## Arch
 
 ```sh
-sudo pacman -S wine 7zip xdotool gcc libx11 xorg-xwayland libxrandr zenity
+sudo pacman -S wine 7zip xdotool gcc libx11 xorg-xwayland mingw-w64-gcc libxrandr zenity
 ```
 
 Then the same three commands as for [Debian](#debian-ubuntu-mint).
@@ -115,8 +115,8 @@ Then the same three commands as for [Debian](#debian-ubuntu-mint).
 ## Other Linux
 
 Install Wine 10 or newer with support for 32-bit programs, and `7z` (or `bsdtar`) for the archive,
-`xdotool`, `gcc` with the headers of X11, `Xwayland`, `zenity`. Then use the same three commands as
-for [Debian](#debian-ubuntu-mint).
+`xdotool`, `gcc` with the headers of X11, `Xwayland`, `zenity`, `i686-w64-mingw32-gcc`. Then use the
+same three commands as for [Debian](#debian-ubuntu-mint).
 
 ## Windows
 
@@ -157,7 +157,7 @@ To remove everything, delete that folder and, if you used `menu`, also
 
 ## How it works
 
-The game gets a Wine folder of its own. It is not changed in any way.
+The game gets a Wine folder of its own, and its file is not changed.
 
 **Full screen.** The game switches the screen to a small resolution. With Wine's setting
 `EmulateModeset`, Wine enlarges the picture instead, and the real screen stays as it is.
@@ -171,6 +171,12 @@ the window. `frame.c` gives the window the name and icon of the game, and keeps 
 
 **While it starts,** the game shows a small window and white areas before its picture. `cover.c`, a
 small program, keeps the screen black until the picture is there.
+
+**The mouse.** The engine of this game can draw a mouse pointer of its own. Then it holds the real
+mouse in the middle of the screen and moves the pointer by as much as the mouse moves away from
+there. With a mouse that only knows places, as in a virtual machine, it doesn't move at all.
+`mouse/start.c` starts the game with `mouse/mouse.c` loaded into it, which puts the pointer where
+the mouse is. This only changes the game in memory.
 
 Tested in December 2026 with Wine 11.21 on NixOS with GNOME. The other systems are not tested.
 

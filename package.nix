@@ -18,12 +18,24 @@
 , xdotool
 , xwayland
 , zenity
+, pkgsCross
   # Where the game is kept, e.g. "$HOME/Games/ChipperAndSonsLumberCo".
   # null: ~/.local/share/chipper-and-sons-lumber-co
 , gameFolder ? null
 }:
 
 let
+  # Two small Windows programs that are loaded with the game, see the folder mouse
+  helper = (pkgsCross.mingw-msvcrt-i686 or pkgsCross.mingw32).stdenv.mkDerivation {
+    name = "chipper-and-sons-lumber-co-helper";
+    src = ./mouse;
+    buildPhase = ''
+      $CC -O2 -Wall -Wextra -static -o start.exe start.c
+      $CC -O2 -Wall -Wextra -static -shared -o mouse.dll mouse.c
+    '';
+    installPhase = "install -Dm644 -t $out start.exe mouse.dll";
+  };
+
   wrapperArgs = [
     "--set" "CHIPPERANDSONSLUMBERCO_PACKAGED" "1"
     "--prefix" "PATH" ":" (lib.makeBinPath [
@@ -40,7 +52,7 @@ stdenv.mkDerivation {
 
   src = lib.fileset.toSource {
     root = ./.;
-    fileset = lib.fileset.unions [ ./chipper-and-sons-lumber-co ./icon.png ./bars.c ./frame.c ./cover.c ];
+    fileset = lib.fileset.unions [ ./chipper-and-sons-lumber-co ./icon.png ./bars.c ./frame.c ./cover.c ./mouse ];
   };
 
   nativeBuildInputs = [ makeWrapper copyDesktopItems ];
@@ -79,7 +91,7 @@ stdenv.mkDerivation {
   '';
 
   postFixup = ''
-    wrapProgram $out/bin/chipper-and-sons-lumber-co ${lib.escapeShellArgs wrapperArgs} --set CHIPPERANDSONSLUMBERCO_BARS $out/libexec/chipper-and-sons-lumber-co/bars --set CHIPPERANDSONSLUMBERCO_FRAME $out/libexec/chipper-and-sons-lumber-co/frame.so --set CHIPPERANDSONSLUMBERCO_COVER $out/libexec/chipper-and-sons-lumber-co/cover
+    wrapProgram $out/bin/chipper-and-sons-lumber-co ${lib.escapeShellArgs wrapperArgs} --set CHIPPERANDSONSLUMBERCO_BARS $out/libexec/chipper-and-sons-lumber-co/bars --set CHIPPERANDSONSLUMBERCO_FRAME $out/libexec/chipper-and-sons-lumber-co/frame.so --set CHIPPERANDSONSLUMBERCO_COVER $out/libexec/chipper-and-sons-lumber-co/cover --set CHIPPERANDSONSLUMBERCO_HELPER ${helper}
   '';
 
   meta = {
